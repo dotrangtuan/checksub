@@ -1,16 +1,4 @@
-class SubtitleItem {
-  int id;
-  Duration start;
-  Duration end;
-  String text;
-
-  SubtitleItem({
-    required this.id,
-    required this.start,
-    required this.end,
-    required this.text,
-  });
-}
+import 'package:checksub/subtitle_item.dart';
 
 class SrtParser {
   // Hàm chuyển đổi String SRT sang List<SubtitleItem>
