@@ -24,6 +24,8 @@ class _SrtEditorScreenState extends State<SrtEditorScreen> {
   List<SubtitleItem> _subtitles = [];
   int _currentActiveIndex = -1;
   String _currentSubText = "";
+  bool _isClickingSubtitle = false; // Biến để tránh xung đột
+  bool _oldIsPlaying = false;
 
   // Logic chọn file
   Future<void> _pickFiles() async {
@@ -52,6 +54,7 @@ class _SrtEditorScreenState extends State<SrtEditorScreen> {
     _videoController = VideoPlayerController.file(file)
       ..addListener(_videoListener);
     _videoController!.initialize().then((_) {
+      _oldIsPlaying = _videoController!.value.isPlaying;
       setState(() {
         _chewieController = ChewieController(
           videoPlayerController: _videoController!,
@@ -64,27 +67,38 @@ class _SrtEditorScreenState extends State<SrtEditorScreen> {
 
   void _videoListener() {
     if (_videoController == null) return;
-    final pos = _videoController!.value.position;
-    int index = _subtitles.indexWhere((s) => pos >= s.start && pos <= s.end);
 
-    // if (index != -1 && index != _currentActiveIndex) {
-    //   if (kDebugMode) {
-    //     print("listener");
-    //   }
-    //   setState(() {
-    //     //_currentActiveIndex = index;
+    final bool currentlyPlaying = _videoController!.value.isPlaying;
 
-    //     _currentSubText = _subtitles[index].text;
-    //   });
-    // if (index == -1 && _currentSubText.isNotEmpty) {
-    //   if (kDebugMode) {
-    //     print("listener $index");
-    //   }
-    //   setState(() {
-    //     _currentSubText = "";
-    //     _currentActiveIndex = -1;
-    //   });
-    // }
+    // Nếu trạng thái Play/Pause thay đổi, chứng tỏ người dùng vừa bấm nút
+    if (currentlyPlaying != _oldIsPlaying) {
+      _oldIsPlaying = currentlyPlaying;
+      _isClickingSubtitle =
+          false; // Reset lại trạng thái click subtitle khi người dùng bấm play/pause
+    }
+
+    if (_isClickingSubtitle) {
+      // Nếu đang click vào subtitle, không tự động cập nhật
+      return;
+    }
+
+    final pos = _videoController!.value.position.inMilliseconds;
+    int index = _subtitles.indexWhere(
+      (s) => pos >= s.start.inMilliseconds && pos <= s.end.inMilliseconds,
+    );
+    if (index != -1) {
+      if (kDebugMode) {
+        print("onCh listener $index - $pos");
+      }
+      setState(() {
+        _currentActiveIndex = index;
+        _currentSubText = _subtitles[index].text;
+      });
+    } else {
+      setState(() {
+        _currentSubText = "";
+      });
+    }
   }
 
   Future<void> _exportSrt() async {
@@ -154,7 +168,7 @@ class _SrtEditorScreenState extends State<SrtEditorScreen> {
 
   Widget _buildOverlaySub() {
     return Positioned(
-      bottom: 60,
+      bottom: 162,
       left: 20,
       right: 20,
       child: IgnorePointer(
@@ -166,7 +180,7 @@ class _SrtEditorScreenState extends State<SrtEditorScreen> {
           ),
           child: Text(
             _currentSubText,
-            style: TextStyle(color: Colors.white, fontSize: 18),
+            style: TextStyle(color: Colors.white, fontSize: 14),
             textAlign: TextAlign.center,
           ),
         ),
@@ -191,6 +205,8 @@ class _SrtEditorScreenState extends State<SrtEditorScreen> {
                   }
                 },
                 onTap: () {
+                  _isClickingSubtitle =
+                      true; // Đánh dấu đang click vào subtitle
                   setState(() {
                     _currentActiveIndex = index;
                     _currentSubText = _subtitles[index].text;
